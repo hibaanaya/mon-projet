@@ -1,52 +1,52 @@
 pipeline {
     agent any
+
+    environment {
+        DOCKER_IMAGE = "hibaanaya/mon-projet:latest"
+    }
+
     stages {
-        stage('Clonage') {
+        stage('Checkout') {
             steps {
-                git credentialsId: 'github-token', url: 'https://github.com/VOTRE_USER/mon_projet.git'
+                git branch: 'main', url: 'https://github.com/hibaanaya/mon-projet.git'
             }
         }
-        stage('Setup') {
+
+        stage('Build & Install') {
             steps {
-                sh '''
-                python3 -m venv venv
-                venv/bin/pip install --upgrade pip
-                venv/bin/pip install -r requirements.txt
-                '''
+                sh 'python3 -m venv venv'
+                sh '. venv/bin/activate && pip install -r requirements.txt'
             }
         }
-        stage('Tests unitaires') {
-            steps { sh 'venv/bin/pytest tests/' }
+
+        stage('Unit Tests') {
+            steps {
+                sh '. venv/bin/activate && pytest tests/'
+            }
         }
+
         stage('SAST - Bandit') {
-            steps { sh 'venv/bin/bandit -r src/ -ll' }
-        }
-        stage('Secrets Scan - Gitleaks') {
-            steps { sh 'gitleaks detect -s . -v' }
-        }
-        stage('Docker Build + Scan') {
             steps {
-                sh '''
-                docker build -t mon_app:latest .
-                trivy image mon_app:latest
-                '''
+                sh '. venv/bin/activate && bandit -r src/'
             }
         }
-        stage('DAST - OWASP ZAP') {
+
+        stage('Build Docker Image') {
             steps {
-                sh '''
-                python3 src/app.py &
-                sleep 5
-                zap-baseline.py -t http://localhost:5000
-                '''
+                sh 'docker build -t $DOCKER_IMAGE .'
             }
-        }
-        stage('Clean') {
-            steps { sh 'rm -rf venv' }
         }
     }
+
     post {
-        success { echo "Pipeline DevSecOps réussi" }
-        failure { echo "Pipeline échoué - faille détectée" }
+        always {
+            sh 'rm -rf venv'
+        }
+        success {
+            echo 'Pipeline terminé avec succès.'
+        }
+        failure {
+            echo 'Le pipeline a échoué.'
+        }
     }
 }

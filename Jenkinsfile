@@ -47,22 +47,15 @@ pipeline {
 
         stage('DAST - OWASP ZAP') {
             steps {
-                // Nettoyer un ancien conteneur s'il existe déjà
                 sh 'docker rm -f app-dast || true'
-                
-                // Lancer le nouveau conteneur
                 sh 'docker run -d -p 5000:5000 --name app-dast $DOCKER_IMAGE'
-                
-                // Attendre que l'application démarre
                 sh 'sleep 5'
-                
-                // Lancer le scan ZAP (le || true évite que le build échoue si ZAP trouve des alertes)
                 sh 'docker run -t --network=host owasp/zap2docker-stable zap-baseline.py -t http://localhost:5000 || true'
-                
-                // Arrêter et supprimer le conteneur
                 sh 'docker stop app-dast && docker rm app-dast'
             }
         }
+    }
+
     post {
         always {
             sh 'rm -rf venv'
